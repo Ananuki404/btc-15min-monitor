@@ -21,6 +21,9 @@ h2{font:600 18px Outfit,Inter,sans-serif;margin:0 0 10px}
 .pc{font-size:34px;color:var(--dim)}
 .up .side{color:var(--up)}.down .side{color:var(--down)}
 .final{outline:3px solid var(--acc)}
+.tier{display:inline-block;border-radius:999px;padding:4px 12px;font-weight:700;font-size:15px;margin-bottom:10px;background:#26364d}
+.tier:empty{display:none}.tier.High{background:var(--up);color:#06121f}.tier.Medium{background:var(--sky);color:#06121f}.tier.Low{background:#26364d;color:var(--ink)}
+.trs{margin-top:12px;display:grid;gap:6px}.trs div{display:flex;justify-content:space-between;gap:10px;font-size:15px}
 .bar{height:12px;border-radius:6px;background:var(--down);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--up);transition:width .4s}
 .why{color:var(--dim);font-size:15px;margin-top:8px}
@@ -60,6 +63,7 @@ th{color:var(--dim);font-weight:500}
 <section class="card" id="call">
   <div class="top"><span id="win">BTC 15 min</span><span class="cd" id="cd">--:--</span></div>
   <div class="lean"><span class="dim">Leaning</span> <span class="side" id="side">…</span> <span class="pc" id="pc"></span></div>
+  <div class="tier" id="tier"></div>
   <div class="bar"><i id="pbar" style="width:50%"></i></div>
   <div class="why" id="why">Loading live price…</div>
   <div class="stats">
@@ -80,6 +84,8 @@ th{color:var(--dim);font-weight:500}
 <section class="card">
   <h2>How the test trades are doing</h2>
   <div id="res" class="res">Loading…</div>
+  <div class="small" style="margin-top:14px">By confidence at 10 min left:</div>
+  <div class="trs" id="tiers"></div>
   <canvas id="ptChart" style="height:160px"></canvas>
   <div class="small"><span style="color:var(--sky)">Blue line</span>: test profit over time. <span style="color:var(--acc)">Orange</span>: the self-learning version.</div>
 </section>
@@ -107,7 +113,7 @@ th{color:var(--dim);font-weight:500}
 </details>
 
 <details><summary>Test trade details</summary>
-  <p class="small" id="ptIntro">Every window, at 10:00 left, the system makes a pretend $2 trade on the side it thinks will win, at Kalshi's real price and fee. A second, self-learning version adjusts itself after every result, but it only trades its own way once it has proven better than the original over 200+ windows.</p>
+  <p class="small" id="ptIntro">Every window, at 10:00 left, the system makes a pretend $3.50 trade on the side it thinks will win, at Kalshi's real price and fee. A second, self-learning version adjusts itself after every result, but it only trades its own way once it has proven better than the original over 200+ windows.</p>
   <div class="small" id="ptStatus"></div>
   <div class="grid" id="ptSum"></div>
   <div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>Time (ET)</th><th>Result</th><th>Trade</th><th>Profit</th><th>Learner</th><th>Profit</th></tr></thead><tbody id="ptLog"></tbody></table></div>
@@ -143,6 +149,7 @@ const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){re
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let log=load('btc15log',[]),targets=load('btc15tg',{}),pay=load('btc15pay',{});
 
+const tierOf=pc=>pc>=80?'High':pc>=65?'Medium':'Low';
 const winStart=t=>Math.floor(t/W)*W;
 const erf=x=>{const s=Math.sign(x);x=Math.abs(x);const t=1/(1+.3275911*x);return s*(1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x))};
 const Phi=z=>.5*(1+erf(z/Math.SQRT2));
@@ -240,14 +247,14 @@ function render(){
   $('mv').textContent=sigma?'±$'+(sigma*Math.sqrt(Math.max(left/60e3,.05))).toFixed(0):'–';
   $('mom').textContent=mom||'–';
   let L10=load('btc15lock',{});
-  if(f!=null&&left<=600e3&&left>540e3&&!L10[ws]){L10[ws]={side:f>=.5?'Up':'Down',p:Math.round(Math.max(f,1-f)*100),d:Math.round(d)};const k=Object.keys(L10).sort().slice(-50);L10=Object.fromEntries(k.map(x=>[x,L10[x]]));save('btc15lock',L10)}
+  if(f!=null&&left<=600e3&&left>540e3&&!L10[ws]){L10[ws]={side:f>=.5?'Up':'Down',p:Math.round(Math.max(f,1-f)*100),d:Math.round(d)};L10[ws].t=tierOf(L10[ws].p);const k=Object.keys(L10).sort().slice(-50);L10=Object.fromEntries(k.map(x=>[x,L10[x]]));save('btc15lock',L10)}
   const lk=L10[ws],tl=left-600e3;
-  $('lock10').innerHTML=lk?`<b class="${lk.side==='Up'?'pos':'neg'}" style="font-size:16px">Locked at 10 min left: ${lk.side} ${lk.p}%</b>`:tl>0?`<span class="dim">Call locks in at 10 min left (in ${Math.floor(tl/60e3)}:${String(Math.floor(tl/1e3)%60).padStart(2,'0')}).</span>`:'<span class="dim">Page wasn\'t open at 10 min left this window.</span>';
+  $('lock10').innerHTML=lk?`<b class="${lk.side==='Up'?'pos':'neg'}" style="font-size:16px">Locked at 10 min left: ${lk.side} ${lk.p}% · ${lk.t||tierOf(lk.p)} confidence</b>`:tl>0?`<span class="dim">Call locks in at 10 min left (in ${Math.floor(tl/60e3)}:${String(Math.floor(tl/1e3)%60).padStart(2,'0')}).</span>`:'<span class="dim">Page wasn\'t open at 10 min left this window.</span>';
   const box=$('call');
-  if(f==null){$('side').textContent='…';$('pc').textContent='';$('why').textContent=t.v?'Waiting for volatility data…':'Waiting for a target. Type it under "Line up exactly with the Kalshi app", or it fills in at the next window.'}
+  if(f==null){$('side').textContent='…';$('pc').textContent='';$('tier').textContent='';$('why').textContent=t.v?'Waiting for volatility data…':'Waiting for a target. Type it under "Line up exactly with the Kalshi app", or it fills in at the next window.'}
   else{
     const up=f>=.5,pc=Math.round((up?f:1-f)*100),fin=left<=60e3;
-    box.className='card '+(up?'up':'down')+(fin?' final':'');$('pc').textContent=pc+'%';
+    box.className='card '+(up?'up':'down')+(fin?' final':'');$('pc').textContent=pc+'%';const tr=tierOf(pc);$('tier').className='tier '+tr;$('tier').textContent=tr+' confidence';
     $('side').textContent=up?'Up':'Down';
     $('pbar').style.width=(f*100).toFixed(1)+'%';
     $('why').textContent=`${fin?'Final call. ':''}${pc}% chance it finishes ${up?'above':'below'} the target. Price is ${Math.abs(d).toFixed(0)} dollars ${d>=0?'above':'below'} it, and BTC usually moves about $${(sigma*Math.sqrt(Math.max(left/60e3,.05))).toFixed(0)} in the time left.`;
@@ -329,7 +336,9 @@ async function loadPaper(){
     const tile=(name,m)=>`<div class="tile"><small>${name}</small><b class="${cls(m.all.pnl)}">${money(m.all.pnl)}</b><small>Every window: ${m.all.trades} trades, ${pct(m.all.won,m.all.trades)} won, $${m.all.staked.toFixed(0)} staked</small><small>Edge-only (${m.edge.trades}): <span class="${cls(m.edge.pnl)}">${money(m.edge.pnl)}</span>, ${pct(m.edge.won,m.edge.trades)} won</small></div>`;
     $('ptSum').innerHTML=tile('Original',P.baseline)+tile('Self-learning',P.learner);
     const B=P.baseline.all;
-    $('res').innerHTML=`<b class="${cls(B.pnl)}">${money(B.pnl)}</b>from ${B.trades.toLocaleString()} pretend $2 trades. Right ${pct(B.won,B.trades)} of the time.<div class="small">Self-learning version: ${P.proven_now?'beating the original, now trading its own way':'still learning, not better than the original yet'} (${money(P.learner.all.pnl)}).</div>`;
+    const lbl={High:'High (80%+ sure)',Medium:'Medium (65–80%)',Low:'Low (under 65%)'};
+    $('tiers').innerHTML=(P.tiers||[]).map(t=>`<div><span><span class="tier ${t.tier}" style="margin:0;font-size:13px">${t.tier}</span> ${lbl[t.tier].replace(t.tier+' ','')}</span><span>won ${pct(t.won,t.trades)} · <b class="${cls(t.pnl)}">${money(t.pnl)}</b></span></div>`).join('');
+    $('res').innerHTML=`<b class="${cls(B.pnl)}">${money(B.pnl)}</b>from ${B.trades.toLocaleString()} pretend $3.50 trades. Right ${pct(B.won,B.trades)} of the time.<div class="small">Self-learning version: ${P.proven_now?'beating the original, now trading its own way':'still learning, not better than the original yet'} (${money(P.learner.all.pnl)}).</div>`;
     const ll=P.logloss,better=ll.learner_recent<ll.baseline_recent;
     $('ptStatus').innerHTML=`${P.windows} windows so far. Prediction error, last 500 (lower is better): original ${ll.baseline_recent.toFixed(3)}, self-learning ${ll.learner_recent.toFixed(3)}. Updated ${etTime(Date.parse(P.updated))} ET.`;
     $('ptW').innerHTML=P.weights.map(w=>`<tr><td>${w.name}</td><td>${w.start}</td><td>${w.w}</td></tr>`).join('');

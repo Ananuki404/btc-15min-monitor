@@ -1,4 +1,4 @@
-"""$2 paper trader at 10 minutes left, with a self-learning model.
+"""$3.50 paper trader at 10 minutes left, with a self-learning model.
 
 Every settled Kalshi BTC 15-min window gets a row of features taken at
 10:00 left (data/t10.json). Then two models are replayed over all rows in
@@ -17,7 +17,7 @@ walk-forward log-loss over at least MIN_PROOF windows; until then it
 follows the baseline. Both models' results are always written out.
 
 Trades follow Kalshi's rules: $1 contracts bought at the ask in whole
-contracts with a $2 budget, taker fee ceil(0.07 * C * P * (1 - P)) to the
+contracts with a $3.50 budget, taker fee ceil(0.07 * C * P * (1 - P)) to the
 cent, a win pays $1 a contract.
 """
 import json, math, os, time, datetime as dt
@@ -26,7 +26,8 @@ from update_log import get, ts, phi, coinbase_minutes, KALSHI
 DATA = os.path.join(os.path.dirname(__file__), "..", "data")
 ROWS = os.path.join(DATA, "t10.json")
 OUT = os.path.join(DATA, "paper.json")
-BUDGET = 2.0
+BUDGET = 3.5
+TIERS = [("High", 0.80), ("Medium", 0.65), ("Low", 0.0)]
 EDGE_MIN = 0.05
 MIN_PROOF = 200
 LR, L2 = 0.03, 0.02
@@ -204,6 +205,21 @@ def daily(hist):
     return out
 
 
+def tier_of(p_up):
+    c = max(p_up, 1 - p_up)
+    return next(name for name, lo in TIERS if c >= lo)
+
+
+def tiers(hist):
+    out = []
+    for name, lo in TIERS:
+        t = [h["tb"] for h in hist if h["tb"] and tier_of(h["base"]) == name]
+        out.append({"tier": name, "from": lo, "trades": len(t), "won": sum(x["won"] for x in t),
+                    "pnl": round(sum(x["pnl"] for x in t), 2),
+                    "avg_cost": round(sum(x["cost"] for x in t) / len(t), 3) if t else None})
+    return out
+
+
 def summary(hist, key, edge_only):
     t = [h[key] for h in hist if h[key] and (not edge_only or h[key]["edge"] >= EDGE_MIN)]
     return {"trades": len(t), "won": sum(x["won"] for x in t), "pnl": round(sum(x["pnl"] for x in t), 2),
@@ -237,6 +253,7 @@ def main():
            "learner": {"all": summary(hist, "tl", False), "edge": summary(hist, "tl", True)},
            "equity": equity(hist)[-2000:],
            "daily": daily(hist)[-60:],
+           "tiers": tiers(hist), "tiers_7d": tiers(hist[-672:]),
            "recent": [{k: v for k, v in h.items() if not k.startswith("_")} for h in hist[::-1][:80]]}
     json.dump(out, open(OUT, "w"), separators=(",", ":"))
     print(json.dumps({k: out[k] for k in ("windows", "proven_now", "logloss", "baseline", "learner")}))
