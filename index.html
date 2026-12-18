@@ -71,6 +71,7 @@ th{color:var(--dim);font-weight:500}
     <div><small>Price now</small><b id="px">–</b></div>
     <div><small>Difference</small><b id="dist">–</b></div>
   </div>
+  <div class="small" id="live" style="margin:-6px 0 12px">Connecting…</div>
   <div class="verdict" id="verdict">Type what Kalshi pays below to get BUY or SKIP</div>
   <div class="pays">
     <div><label for="upX">Up pays (e.g. 1.79x)</label><input id="upX" inputmode="decimal" placeholder="1.79"></div>
@@ -149,6 +150,7 @@ const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){re
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let log=load('btc15log',[]),targets=load('btc15tg',{}),pay=load('btc15pay',{});
 
+const VERSION='v10 (Dec 18, 2 PM)';
 const tierOf=pc=>pc>=80?'High':pc>=65?'Medium':'Low';
 const winStart=t=>Math.floor(t/W)*W;
 const erf=x=>{const s=Math.sign(x);x=Math.abs(x);const t=1/(1+.3275911*x);return s*(1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x))};
@@ -159,25 +161,38 @@ const rsi=(c,n=14)=>{let g=0,l=0;for(let i=1;i<=n;i++){const d=c[i]-c[i-1];d>0?g
 async function get(path){const r=await fetch(API+path,{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()}
 
 const feeds={
-  Coinbase:{url:'wss://ws-feed.exchange.coinbase.com',sub:{type:'subscribe',product_ids:['BTC-USD'],channels:['ticker']},parse:m=>m.type==='ticker'?+m.price:null},
-  Kraken:{url:'wss://ws.kraken.com/v2',sub:{method:'subscribe',params:{channel:'ticker',symbol:['BTC/USD']}},parse:m=>m.channel==='ticker'&&m.data?.[0]?+m.data[0].last:null},
-  Bitstamp:{url:'wss://ws.bitstamp.net',sub:{event:'bts:subscribe',data:{channel:'live_trades_btcusd'}},parse:m=>m.event==='trade'?+m.data.price:null},
-  Gemini:{url:'wss://api.gemini.com/v1/marketdata/BTCUSD?trades=true&bids=false&offers=false&heartbeat=true',sub:null,parse:m=>{const e=(m.events||[]).filter(x=>x.type==='trade').at(-1);return e?+e.price:null}}
+  Coinbase:{url:'wss://ws-feed.exchange.coinbase.com',sub:{type:'subscribe',product_ids:['BTC-USD'],channels:['ticker']},parse:m=>m.type==='ticker'?(m.best_bid&&m.best_ask?(+m.best_bid + +m.best_ask)/2:+m.price):null,fresh:15e3},
+  Kraken:{url:'wss://ws.kraken.com/v2',sub:{method:'subscribe',params:{channel:'ticker',symbol:['BTC/USD']}},parse:m=>m.channel==='ticker'&&m.data?.[0]?(m.data[0].bid&&m.data[0].ask?(m.data[0].bid+m.data[0].ask)/2:+m.data[0].last):null,fresh:15e3},
+  Bitstamp:{url:'wss://ws.bitstamp.net',sub:{event:'bts:subscribe',data:{channel:'live_trades_btcusd'}},parse:m=>m.event==='trade'?+m.data.price:null,fresh:4e3},
+  Gemini:{url:'wss://api.gemini.com/v1/marketdata/BTCUSD?trades=true&bids=false&offers=false&heartbeat=true',sub:null,parse:m=>{const e=(m.events||[]).filter(x=>x.type==='trade').at(-1);return e?+e.price:null},fresh:4e3}
 };
 let lastDraw=0;
 function connect(name,tries=0){
   const f=feeds[name];let ws;
-  try{ws=new WebSocket(f.url)}catch(e){return setTimeout(()=>connect(name,tries+1),Math.min(30e3,2e3*2**tries))}
-  ws.onopen=()=>{tries=0;if(f.sub)ws.send(JSON.stringify(f.sub))};
-  ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(e){return}const v=f.parse(m);if(v>0){f.p=v;f.t=Date.now();blend()}};
-  ws.onclose=()=>setTimeout(()=>connect(name,tries+1),Math.min(30e3,2e3*2**tries));
+  clearTimeout(f.retry);
+  try{ws=new WebSocket(f.url)}catch(e){f.retry=setTimeout(()=>connect(name,tries+1),Math.min(30e3,2e3*2**tries));return}
+  f.ws=ws;f.seen=Date.now();
+  ws.onopen=()=>{tries=0;f.seen=Date.now();if(f.sub)ws.send(JSON.stringify(f.sub))};
+  ws.onmessage=ev=>{if(f.ws!==ws)return;f.seen=Date.now();let m;try{m=JSON.parse(ev.data)}catch(e){return}const v=f.parse(m);if(v>0){f.p=v;f.t=Date.now();blend()}};
+  ws.onclose=()=>{if(f.ws===ws){f.ws=null;f.retry=setTimeout(()=>connect(name,tries+1),Math.min(30e3,1e3*2**tries))}};
   ws.onerror=()=>{try{ws.close()}catch(e){}};
 }
+function reconnectAll(){Object.entries(feeds).forEach(([k,f])=>{const old=f.ws;f.ws=null;try{old&&old.close()}catch(e){}connect(k)})}
+// iPhone Safari freezes sockets when the page is in the background: reconnect on return
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){reconnectAll();pullTicker()}});
+addEventListener('pageshow',e=>{if(e.persisted){reconnectAll();pullTicker()}});
+// watchdog: a feed silent for 20s is treated as dead and reopened
+setInterval(()=>{const now=Date.now();Object.entries(feeds).forEach(([k,f])=>{if(f.ws&&now-f.seen>20e3){const old=f.ws;f.ws=null;try{old.close()}catch(e){}connect(k)}})},5e3);
 function blend(){
-  const now=Date.now(),live=Object.entries(feeds).filter(([,f])=>f.p&&now-f.t<15e3);
+  // Coinbase and Kraken give bid/ask midpoints (always current); Bitstamp and Gemini
+  // only count if they traded in the last 4 seconds, so stale trades don't make it jump
+  const now=Date.now(),live=Object.entries(feeds).filter(([,f])=>f.p&&now-f.t<(f.fresh||15e3));
   if(!live.length)return;
   const v=live.map(([,f])=>f.p).sort((a,b)=>a-b),n=v.length;
-  raw=n%2?v[(n-1)/2]:(v[n/2-1]+v[n/2])/2;price=raw+offset;
+  const target=n%2?v[(n-1)/2]:(v[n/2-1]+v[n/2])/2;
+  // light smoothing (about 1 second) so the number glides instead of flickering
+  const dt=now-(blend.t||0);blend.t=now;
+  raw=raw==null||dt>5e3?target:raw+(target-raw)*(1-Math.exp(-dt/1000));price=raw+offset;
   $('feeds').textContent=live.map(([k])=>k).join(', ')+' · live';
   $('err').textContent='';
   if(now-lastDraw>250){lastDraw=now;render()}
@@ -250,6 +265,8 @@ function render(){
   if(f!=null&&left<=600e3&&left>540e3&&!L10[ws]){L10[ws]={side:f>=.5?'Up':'Down',p:Math.round(Math.max(f,1-f)*100),d:Math.round(d)};L10[ws].t=tierOf(L10[ws].p);const k=Object.keys(L10).sort().slice(-50);L10=Object.fromEntries(k.map(x=>[x,L10[x]]));save('btc15lock',L10)}
   const lk=L10[ws],tl=left-600e3;
   $('lock10').innerHTML=lk?`<b class="${lk.side==='Up'?'pos':'neg'}" style="font-size:16px">Locked at 10 min left: ${lk.side} ${lk.p}% · ${lk.t||tierOf(lk.p)} confidence</b>`:tl>0?`<span class="dim">Call locks in at 10 min left (in ${Math.floor(tl/60e3)}:${String(Math.floor(tl/1e3)%60).padStart(2,'0')}).</span>`:'<span class="dim">Page wasn\'t open at 10 min left this window.</span>';
+  const lastT=Math.max(0,...Object.values(feeds).map(f=>f.t||0)),age=(now-lastT)/1e3,nLive=Object.values(feeds).filter(f=>f.t&&now-f.t<(f.fresh||15e3)).length;
+  $('live').innerHTML=lastT?(age<5?`<span class="pos">● Live</span> · updated ${age<1?'just now':Math.floor(age)+'s ago'} · ${nLive} exchanges`:`<span style="color:var(--acc)">● Delayed</span> · last price ${Math.floor(age)}s ago, reconnecting…`)+` · ${VERSION}`:'Connecting… · '+VERSION;
   const box=$('call');
   if(f==null){$('side').textContent='…';$('pc').textContent='';$('tier').textContent='';$('why').textContent=t.v?'Waiting for volatility data…':'Waiting for a target. Type it under "Line up exactly with the Kalshi app", or it fills in at the next window.'}
   else{
