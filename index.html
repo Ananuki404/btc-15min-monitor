@@ -76,7 +76,7 @@ th{color:var(--dim);font-weight:500}
 
 <h2>Log</h2>
 <div class="tile" style="margin-bottom:10px" id="score">No windows logged yet. The final call is saved 1 minute before each close.</div>
-<div style="overflow-x:auto"><table><thead><tr><th>Window (ET)</th><th>Target</th><th>Call</th><th>Odds</th><th>Close</th><th>Result</th></tr></thead><tbody id="log"></tbody></table></div>
+<div style="overflow-x:auto"><table><thead><tr><th>Window (ET)</th><th>Target</th><th>Call</th><th>Odds</th><th>Close</th><th>Result</th><th>Paper $10</th></tr></thead><tbody id="log"></tbody></table></div>
 <p><button id="clr" type="button">Clear log</button></p>
 
 <p class="note">Fair odds come from how far price is from the target, the time left and the last hour of 1-minute volatility. Kalshi settles on the CF Benchmarks BRTI index (a 60-second average before open and before close), not Coinbase, so the two can differ by tens of dollars. Type the app's exact target for the best read. This is a probability tool, not a guarantee, and not financial advice.</p>
@@ -88,7 +88,7 @@ const $=id=>document.getElementById(id);
 const fmt=n=>n==null||isNaN(n)?'–':'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const sgn=n=>(n>=0?'+':'−')+'$'+Math.abs(n).toFixed(0);
 const etTime=ms=>new Date(ms).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'});
-const W=15*60e3;
+const W=15*60e3,STAKE=10;
 let price=null,candles=[],ticks=[],sigma=null,mom='',lastP=null;
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -168,7 +168,7 @@ function render(){
     $('side').textContent=up?'Up':'Down';
     $('pbar').style.width=(f*100).toFixed(1)+'%';
     $('why').textContent=`${fin?'Final call · ':''}${pc}% fair chance. Price is ${sgn(d)} vs target (${t.src}), with ${mm}m ${ss}s left and a typical move of ±$${(sigma*Math.sqrt(Math.max(left/60e3,.05))).toFixed(0)}.`;
-    if(fin&&!log.find(e=>e.ws===ws)){log.unshift({ws,tg:t.v,call:up?'Up':'Down',p:pc,close:null,res:null});log=log.slice(0,200);save('btc15log',log)}
+    if(fin&&!log.find(e=>e.ws===ws)){const ux0=parseFloat($('upX').value),dx0=parseFloat($('dnX').value),x=up?ux0:dx0,ed=x>1?(up?f:1-f)-1/x:null;log.unshift({ws,tg:t.v,call:up?'Up':'Down',p:pc,x:x>1?x:null,edge:ed,close:null,res:null});log=log.slice(0,200);save('btc15log',log)}
   }
   const ux=parseFloat($('upX').value),dx=parseFloat($('dnX').value);
   if(f!=null&&(ux>1||dx>1)){
@@ -181,8 +181,11 @@ function render(){
   }
   settle(now);
   const done=log.filter(e=>e.res==='Up'||e.res==='Down'),win=done.filter(e=>e.res===e.call).length;
-  $('score').textContent=done.length?`Final calls right ${win} of ${done.length} (${Math.round(win/done.length*100)}%).`:'No windows logged yet. The final call is saved 1 minute before each close, while this page is open.';
-  $('log').innerHTML=log.slice(0,40).map(e=>`<tr><td>${etTime(e.ws)}</td><td>${fmt(e.tg)}</td><td class="${e.call==='Up'?'pos':'neg'}">${e.call}</td><td>${e.p}%</td><td>${typeof e.close==='number'?fmt(e.close):e.close??'…'}</td><td>${e.res==null?'…':e.res===e.call?'<span class="pos">Right</span>':e.res==='?'?'?':'<span class="neg">Wrong</span>'}</td></tr>`).join('');
+  const pl=e=>e.x&&(e.res==='Up'||e.res==='Down')?(e.res===e.call?STAKE*(e.x-1):-STAKE):null;
+  const paid=done.filter(e=>e.x),edgeT=paid.filter(e=>e.edge>=.05),sum=a=>a.reduce((s,e)=>s+pl(e),0);
+  const money=n=>(n>=0?'+$':'−$')+Math.abs(n).toFixed(2);
+  $('score').innerHTML=done.length?`Final calls right <b>${win} of ${done.length}</b> (${Math.round(win/done.length*100)}%).<br>Paper trading $${STAKE} on every final call with payouts typed: <b class="${sum(paid)>=0?'pos':'neg'}">${money(sum(paid))}</b> over ${paid.length} trades.<br>Only edge trades (5+ pts): <b class="${sum(edgeT)>=0?'pos':'neg'}">${money(sum(edgeT))}</b> over ${edgeT.length} trades.`:'No windows logged yet. The final call is saved 1 minute before each close, while this page is open. Type the app\'s payouts before then to paper trade it.';
+  $('log').innerHTML=log.slice(0,40).map(e=>`<tr><td>${etTime(e.ws)}</td><td>${fmt(e.tg)}</td><td class="${e.call==='Up'?'pos':'neg'}">${e.call}</td><td>${e.p}%</td><td>${typeof e.close==='number'?fmt(e.close):e.close??'…'}</td><td>${e.res==null?'…':e.res===e.call?'<span class="pos">Right</span>':e.res==='?'?'?':'<span class="neg">Wrong</span>'}</td><td>${(v=>v==null?(e.x?'…':'–'):`<span class="${v>=0?'pos':'neg'}">${v>=0?'+':'−'}$${Math.abs(v).toFixed(2)}</span>`)(pl(e))}</td></tr>`).join('');
   draw(ws,t.v);
 }
 
