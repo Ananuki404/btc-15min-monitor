@@ -1,7 +1,7 @@
 """Auto-log every settled Kalshi BTC 15-min window.
 
 For each window it records Kalshi's target and result, the market's Up/Down
-prices 5 minutes and 1 minute before close, the model's fair odds at those
+prices 10, 5 and 1 minute(s) before close, the model's fair odds at those
 moments (from Coinbase 1-minute candles), and a $10 paper trade on the
 model's side. Safe to run repeatedly: it only adds windows it hasn't seen.
 Stdlib only, so it runs on a bare GitHub Actions runner.
@@ -113,13 +113,14 @@ def main():
         close = ts(m["close_time"])
         kd = get(f"{KALSHI}/series/KXBTC15M/markets/{m['ticker']}/candlesticks?start_ts={ts(m['open_time'])}&end_ts={close}&period_interval=1")
         kc = {c["end_period_ts"]: c for c in kd.get("candlesticks", [])}
+        s10 = snapshot(m, cb, kc, close, 10)
         s5 = snapshot(m, cb, kc, close, 5)
         s1 = snapshot(m, cb, kc, close, 1)
         if not s1:
             continue
         log.append({"ticker": m["ticker"], "open": m["open_time"], "close": m["close_time"],
                     "target": m["floor_strike"], "settle": float(m["expiration_value"] or 0),
-                    "result": "Up" if m["result"] == "yes" else "Down", "t5": s5, "t1": s1})
+                    "result": "Up" if m["result"] == "yes" else "Down", "t10": s10, "t5": s5, "t1": s1})
         added += 1
         time.sleep(0.1)
     log.sort(key=lambda e: e["close"], reverse=True)

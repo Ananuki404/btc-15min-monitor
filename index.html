@@ -55,6 +55,7 @@ th{color:var(--dim);font-weight:500}
   <div class="why" id="why">Loading live price…</div>
 </div>
 
+<div class="tile" id="lock10" style="margin-top:12px;font-size:17px">10-min call: locks in at 10:00 left.</div>
 <div class="grid">
   <div class="tile"><small id="pxl">Live price (blended)</small><b id="px">–</b><small id="feeds" style="margin-top:2px">connecting…</small></div>
   <div class="tile"><small>Target</small><b id="tg">–</b></div>
@@ -77,9 +78,9 @@ th{color:var(--dim);font-weight:500}
 <div class="edge" id="edge"><span class="dim">Type the app's payouts to see if either side is worth buying.</span></div>
 
 <h2>Auto log: every Kalshi window</h2>
-<p class="dim" style="margin:0 0 10px;font-size:14px">Filled in automatically every 15 minutes from Kalshi's results, whether or not this page is open. Each window gets two paper trades of $10 on the model's side, at Kalshi's real prices 5 minutes and 1 minute before close, fees included. "Edge trades" are only the ones where the price was 5+ points cheaper than fair odds.</p>
+<p class="dim" style="margin:0 0 10px;font-size:14px">Filled in automatically every 15 minutes from Kalshi's results, whether or not this page is open. Each window gets three paper trades of $10 on the model's side, at Kalshi's real prices 10, 5 and 1 minute before close, fees included. "Edge trades" are only the ones where the price was 5+ points cheaper than fair odds.</p>
 <div class="grid" id="autoSum"><div class="tile">Loading log…</div></div>
-<div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>Window (ET)</th><th>Target</th><th>Result</th><th>5-min call</th><th>P&amp;L</th><th>1-min call</th><th>P&amp;L</th></tr></thead><tbody id="autoLog"></tbody></table></div>
+<div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>Window (ET)</th><th>Target</th><th>Result</th><th>10-min call</th><th>P&amp;L</th><th>5-min call</th><th>P&amp;L</th><th>1-min call</th><th>P&amp;L</th></tr></thead><tbody id="autoLog"></tbody></table></div>
 
 <details style="margin-top:24px"><summary class="dim">This phone's log (uses the payouts you type)</summary>
 <div class="tile" style="margin:10px 0" id="score">No windows logged yet. The final call is saved 1 minute before each close.</div>
@@ -196,6 +197,10 @@ function render(){
   $('dist').textContent=d==null?'–':sgn(d);$('dist').className=d==null?'':d>=0?'pos':'neg';
   $('mv').textContent=sigma?'±$'+(sigma*Math.sqrt(Math.max(left/60e3,.05))).toFixed(0):'–';
   $('mom').textContent=mom||'–';
+  let L10=load('btc15lock',{});
+  if(f!=null&&left<=600e3&&left>540e3&&!L10[ws]){L10[ws]={side:f>=.5?'Up':'Down',p:Math.round(Math.max(f,1-f)*100),d:Math.round(d)};const k=Object.keys(L10).sort().slice(-50);L10=Object.fromEntries(k.map(x=>[x,L10[x]]));save('btc15lock',L10)}
+  const lk=L10[ws],tl=left-600e3;
+  $('lock10').innerHTML=lk?`<b class="${lk.side==='Up'?'pos':'neg'}" style="font:700 26px Outfit,sans-serif">10-min call: ${lk.side} ${lk.p}%</b><br><span class="dim">Locked at 10:00 left, ${lk.d>=0?'+':'−'}$${Math.abs(lk.d)} from target. The big call above keeps updating live.</span>`:tl>0?`<span class="dim">10-min call locks in at 10:00 left (in ${Math.floor(tl/60e3)}:${String(Math.floor(tl/1e3)%60).padStart(2,'0')}). The live lean is shown above.</span>`:'<span class="dim">This page wasn\'t open at 10:00 left this window. The auto log still records it.</span>';
   const box=$('call');
   if(f==null){$('side').textContent='…';$('why').textContent=t.v?'Waiting for volatility data…':'Waiting for a target. Type it from the app below, or leave it to estimate at the next window open.'}
   else{
@@ -203,7 +208,7 @@ function render(){
     box.className='call '+(up?'up':'down')+(fin?' final':'');
     $('side').textContent=up?'Up':'Down';
     $('pbar').style.width=(f*100).toFixed(1)+'%';
-    $('why').textContent=`${fin?'Final call · ':''}${pc}% fair chance. Price is ${sgn(d)} vs target (${t.src}), with ${mm}m ${ss}s left and a typical move of ±$${(sigma*Math.sqrt(Math.max(left/60e3,.05))).toFixed(0)}.`;
+    $('why').textContent=`${fin?'Final call · ':'Leaning '+(up?'Up':'Down')+' · '}${pc}% fair chance. Price is ${sgn(d)} vs target (${t.src}), with ${mm}m ${ss}s left and a typical move of ±$${(sigma*Math.sqrt(Math.max(left/60e3,.05))).toFixed(0)}.`;
     if(fin&&!log.find(e=>e.ws===ws)){const ux0=parseFloat($('upX').value),dx0=parseFloat($('dnX').value),x=up?ux0:dx0,ed=x>1?(up?f:1-f)-1/x:null;log.unshift({ws,tg:t.v,call:up?'Up':'Down',p:pc,x:x>1?x:null,edge:ed,close:null,res:null});log=log.slice(0,200);save('btc15log',log)}
   }
   const ux=parseFloat($('upX').value),dx=parseFloat($('dnX').value);
@@ -266,9 +271,9 @@ async function loadAuto(){
     const money=n=>(n>=0?'+$':'−$')+Math.abs(n).toFixed(2),cls=n=>n>=0?'pos':'neg';
     const stat=(k,name)=>{const s=L.map(e=>e[k]).filter(Boolean),et=s.filter(x=>x.edge_trade),sum=a=>a.reduce((t,x)=>t+x.pnl,0),r=s.filter(x=>x.right).length;
       return `<div class="tile"><small>${name} · ${s.length} windows</small><b>${s.length?Math.round(r/s.length*100):0}% right</b><small>Every window: <span class="${cls(sum(s))}">${money(sum(s))}</span></small><small>Edge trades (${et.length}): <span class="${cls(sum(et))}">${money(sum(et))}</span></small></div>`};
-    $('autoSum').innerHTML=stat('t5','Call at 5 min left')+stat('t1','Call at 1 min left')+`<div class="tile"><small>Latest window logged</small><b style="font-size:18px">${L[0]?etTime(Date.parse(L[0].open))+"–"+etTime(Date.parse(L[0].close)):"–"} ET</b><small>Updates every 15 min, sometimes a few minutes late</small></div>`;
+    $('autoSum').innerHTML=stat('t10','Call at 10 min left')+stat('t5','Call at 5 min left')+stat('t1','Call at 1 min left')+`<div class="tile"><small>Latest window logged</small><b style="font-size:18px">${L[0]?etTime(Date.parse(L[0].open))+"–"+etTime(Date.parse(L[0].close)):"–"} ET</b><small>Updates every 15 min, sometimes a few minutes late</small></div>`;
     const cell=x=>x?`<td class="${x.call==='Up'?'pos':'neg'}">${x.call} ${Math.round((x.call==='Up'?x.fair_up:1-x.fair_up)*100)}% @ ${Math.round((x.call==='Up'?x.up_cost:x.down_cost)*100)}¢${x.edge_trade?' ★':''}</td><td class="${cls(x.pnl)}">${money(x.pnl)}</td>`:'<td>–</td><td>–</td>';
-    $('autoLog').innerHTML=L.slice(0,60).map(e=>`<tr><td>${etTime(Date.parse(e.open))}</td><td>${fmt(e.target)}</td><td class="${e.result==='Up'?'pos':'neg'}">${e.result}</td>${cell(e.t5)}${cell(e.t1)}</tr>`).join('');
+    $('autoLog').innerHTML=L.slice(0,60).map(e=>`<tr><td>${etTime(Date.parse(e.open))}</td><td>${fmt(e.target)}</td><td class="${e.result==='Up'?'pos':'neg'}">${e.result}</td>${cell(e.t10)}${cell(e.t5)}${cell(e.t1)}</tr>`).join('');
   }catch(e){$('autoSum').innerHTML='<div class="tile">Auto log not available yet.</div>'}
 }
 loadAuto();setInterval(loadAuto,5*60e3);
