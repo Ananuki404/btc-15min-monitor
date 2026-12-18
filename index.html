@@ -48,6 +48,11 @@ table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{padding:7px 5px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
 th{color:var(--dim);font-weight:500}
 .err{color:var(--acc);font-size:14px}
+.mode{display:inline-block;border-radius:999px;padding:4px 12px;font-weight:600;font-size:14px;background:#26364d}
+.mode.own{background:var(--up);color:#06121f}
+.trow{display:grid;grid-template-columns:9.5em minmax(0,1fr) 2.2em;gap:8px;align-items:center;margin-top:8px;font-size:14px}
+.tbar{height:10px;border-radius:5px;background:#0e1c2f;overflow:hidden}.tbar i{display:block;height:100%;background:var(--sky)}
+.day{border-top:1px solid var(--line);padding:10px 0;font-size:14px}.day b{font-weight:600}
 </style>
 </head>
 <body>
@@ -77,6 +82,15 @@ th{color:var(--dim);font-weight:500}
   <div id="res" class="res">Loading…</div>
   <canvas id="ptChart" style="height:160px"></canvas>
   <div class="small"><span style="color:var(--sky)">Blue line</span>: test profit over time. <span style="color:var(--acc)">Orange</span>: the self-learning version.</div>
+</section>
+
+<section class="card">
+  <h2>How it's learning</h2>
+  <div id="lrnMode" class="mode">Loading…</div>
+  <div id="lrnToday" style="margin-top:8px"></div>
+  <div class="small" style="margin-top:14px">What it pays attention to (arrows show change since yesterday):</div>
+  <div id="lrnTrust"></div>
+  <details style="background:#0e1c2f;margin-top:12px"><summary>Day by day</summary><div id="lrnDays"></div></details>
 </section>
 
 <details><summary>Price chart</summary>
@@ -330,6 +344,24 @@ async function loadPaper(){
   }catch(e){$('ptStatus').textContent='Paper trader results not available yet.'}
 }
 loadPaper();setInterval(loadPaper,5*60e3);
+async function loadLearn(){
+  try{
+    const P=await (await fetch('data/paper.json?'+Date.now())).json(),D=P.daily||[];if(!D.length)throw 0;
+    const money=n=>(n>=0?'+$':'−$')+Math.abs(n).toFixed(2),cls=n=>n>=0?'pos':'neg';
+    const T=D.at(-1),Y=D.at(-2),own=P.proven_now;
+    const dname=d=>new Date(d+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
+    $('lrnMode').className='mode'+(own?' own':'');
+    $('lrnMode').textContent=own?'Trading its own way':'Still copying the original';
+    $('lrnToday').innerHTML=`<b>Today:</b> ${esc(T.summary)} Its practice profit today: <span class="${cls(T.learn_pnl)}">${money(T.learn_pnl)}</span> vs the original's <span class="${cls(T.base_pnl)}">${money(T.base_pnl)}</span>.`;
+    const names=['Lean toward Up/Down','Original odds','Kalshi\'s own price','Last 5 min direction','EMA trend','RSI'];
+    const mx=Math.max(1,...T.weights.slice(1).map(Math.abs));
+    $('lrnTrust').innerHTML=T.weights.map((w,i)=>{if(!i)return'';const d=Y?Math.abs(w)-Math.abs(Y.weights[i]):0;
+      return `<div class="trow"><span>${names[i]}</span><span class="tbar"><i style="width:${(Math.abs(w)/mx*100).toFixed(0)}%"></i></span><span class="${d>0.005?'pos':d<-0.005?'neg':'dim'}">${d>0.005?'▲':d<-0.005?'▼':'–'}</span></div>`}).join('');
+    $('lrnDays').innerHTML=D.slice().reverse().map(d=>`<div class="day"><b>${dname(d.day)}</b> · ${d.mode==='own'?'own way':'copying'}<br>Learner ${d.learn_right}/${d.windows} right, <span class="${cls(d.learn_pnl)}">${money(d.learn_pnl)}</span> · Original ${d.base_right}/${d.windows}, <span class="${cls(d.base_pnl)}">${money(d.base_pnl)}</span><div class="small" style="margin-top:4px">${esc(d.summary.replace(/^Learner called[^.]*\.\s*/,""))}</div></div>`).join('');
+  }catch(e){$('lrnMode').textContent='Learning history not available yet.'}
+}
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+loadLearn();setInterval(loadLearn,5*60e3);
 }
 </script>
 </body>

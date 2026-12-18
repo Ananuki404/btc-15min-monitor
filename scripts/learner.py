@@ -20,7 +20,7 @@ Trades follow Kalshi's rules: $1 contracts bought at the ask in whole
 contracts with a $2 budget, taker fee ceil(0.07 * C * P * (1 - P)) to the
 cent, a win pays $1 a contract.
 """
-import json, math, os, time
+import json, math, os, time, datetime as dt
 from update_log import get, ts, phi, coinbase_minutes, KALSHI
 
 DATA = os.path.join(os.path.dirname(__file__), "..", "data")
@@ -156,7 +156,52 @@ def replay(rows):
         # learn from this window only now that its trade is booked
         g = pl - y
         w = [wi - LR * (g * xi + L2 * (wi - w0)) for wi, xi, w0 in zip(w, x, W0)]
+        hist[-1]["_w"], hist[-1]["_llb"], hist[-1]["_lll"] = w[:], ll_b[-1], ll_l[-1]
+        hist[-1]["_shadow"] = trade(pl, r)
     return w, hist, ll_b, ll_l
+
+
+FRIENDLY = {"bias": "a lean toward Down or Up overall", "baseline odds": "the original odds",
+            "Kalshi price": "Kalshi's own price", "5-min momentum": "the last 5 minutes' direction",
+            "EMA trend": "the EMA trend", "RSI": "RSI"}
+
+
+def daily(hist):
+    from zoneinfo import ZoneInfo
+    et = ZoneInfo("America/New_York")
+    days = {}
+    for h in hist:
+        d = dt.datetime.fromisoformat(h["close"].replace("Z", "+00:00")).astimezone(et).strftime("%Y-%m-%d")
+        days.setdefault(d, []).append(h)
+    out, prev_w, prev_mode = [], W0[:], None
+    for d, hs in sorted(days.items()):
+        n = len(hs)
+        br = sum((h["base"] >= .5) == (h["result"] == "Up") for h in hs)
+        lr = sum((h["learn"] >= .5) == (h["result"] == "Up") for h in hs)
+        bp = sum(h["tb"]["pnl"] for h in hs if h["tb"])
+        lp = sum(h["_shadow"]["pnl"] for h in hs if h["_shadow"])
+        w = hs[-1]["_w"]
+        mode = "own" if hs[-1]["proven"] else "copying"
+        moves = sorted([m for m in zip(NAMES, w, prev_w) if m[0] != "bias"], key=lambda t: -abs(t[1] - t[2]))
+        if abs(moves[0][1] - moves[0][2]) < 0.01:
+            moves = [m for m in zip(NAMES, w, prev_w) if m[0] == "bias"] + moves
+        name, now, was = moves[0]
+        parts = []
+        if prev_mode and mode != prev_mode:
+            parts.append("It started trading its own way." if mode == "own" else "It went back to copying the original.")
+        if abs(now - was) >= 0.01 and name != "bias":
+            parts.append(f"Biggest change: it now trusts {FRIENDLY[name]} {'more' if abs(now) > abs(was) else 'less'}.")
+        elif abs(now - was) >= 0.01:
+            parts.append("Biggest change: it adjusted its overall Up/Down lean.")
+        else:
+            parts.append("Barely changed today.")
+        parts.insert(0, f"Learner called {lr} of {n} right, the original {br}.")
+        out.append({"day": d, "windows": n, "base_right": br, "learn_right": lr,
+                    "base_pnl": round(bp, 2), "learn_pnl": round(lp, 2),
+                    "base_err": round(sum(h["_llb"] for h in hs) / n, 4), "learn_err": round(sum(h["_lll"] for h in hs) / n, 4),
+                    "mode": mode, "weights": [round(v, 3) for v in w], "summary": " ".join(parts)})
+        prev_w, prev_mode = w, mode
+    return out
 
 
 def summary(hist, key, edge_only):
@@ -191,7 +236,8 @@ def main():
            "baseline": {"all": summary(hist, "tb", False), "edge": summary(hist, "tb", True)},
            "learner": {"all": summary(hist, "tl", False), "edge": summary(hist, "tl", True)},
            "equity": equity(hist)[-2000:],
-           "recent": hist[::-1][:80]}
+           "daily": daily(hist)[-60:],
+           "recent": [{k: v for k, v in h.items() if not k.startswith("_")} for h in hist[::-1][:80]]}
     json.dump(out, open(OUT, "w"), separators=(",", ":"))
     print(json.dumps({k: out[k] for k in ("windows", "proven_now", "logloss", "baseline", "learner")}))
     print(out["weights"])
