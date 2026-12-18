@@ -1,0 +1,20 @@
+name: Log Kalshi windows
+on:
+  schedule:
+    - cron: "3,18,33,48 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: log
+jobs:
+  log:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/update_log.py
+      - run: |
+          git config user.name "log-bot"
+          git config user.email "log-bot@users.noreply.github.com"
+          git add data/log.json
+          git diff --cached --quiet || (git commit -m "Update window log" && git push)

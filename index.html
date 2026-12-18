@@ -76,10 +76,16 @@ th{color:var(--dim);font-weight:500}
 <div class="edge dim" id="offTxt"></div>
 <div class="edge" id="edge"><span class="dim">Type the app's payouts to see if either side is worth buying.</span></div>
 
-<h2>Log</h2>
-<div class="tile" style="margin-bottom:10px" id="score">No windows logged yet. The final call is saved 1 minute before each close.</div>
+<h2>Auto log: every Kalshi window</h2>
+<p class="dim" style="margin:0 0 10px;font-size:14px">Filled in automatically every 15 minutes from Kalshi's results, whether or not this page is open. Each window gets two paper trades of $10 on the model's side, at Kalshi's real prices 5 minutes and 1 minute before close, fees included. "Edge trades" are only the ones where the price was 5+ points cheaper than fair odds.</p>
+<div class="grid" id="autoSum"><div class="tile">Loading log…</div></div>
+<div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>Window (ET)</th><th>Target</th><th>Result</th><th>5-min call</th><th>P&amp;L</th><th>1-min call</th><th>P&amp;L</th></tr></thead><tbody id="autoLog"></tbody></table></div>
+
+<details style="margin-top:24px"><summary class="dim">This phone's log (uses the payouts you type)</summary>
+<div class="tile" style="margin:10px 0" id="score">No windows logged yet. The final call is saved 1 minute before each close.</div>
 <div style="overflow-x:auto"><table><thead><tr><th>Window (ET)</th><th>Target</th><th>Call</th><th>Odds</th><th>Close</th><th>Result</th><th>Paper $10</th></tr></thead><tbody id="log"></tbody></table></div>
 <p><button id="clr" type="button">Clear log</button></p>
+</details>
 
 <p class="note">Fair odds come from how far price is from the target, the time left and the last hour of 1-minute volatility. The live price is the middle of Coinbase, Kraken, Bitstamp and Gemini, four of the exchanges behind the CF Benchmarks BRTI index that Kalshi settles on, so it usually sits within a few dollars of the app. Type the app's "Now" price once to remove any leftover gap, and type the app's exact target for the best read. This is a probability tool, not a guarantee, and not financial advice.</p>
 </main>
@@ -254,6 +260,18 @@ setInterval(()=>{const ws=winStart(Date.now());if(ws!==lastWs){lastWs=ws;syncTg(
 Object.keys(feeds).forEach(k=>connect(k));setInterval(pullTicker,1000);setInterval(pullCandles,20000);
 new ResizeObserver(()=>render()).observe($('chart'));
 pullTicker().then(pullCandles).then(render);
+async function loadAuto(){
+  try{
+    const r=await fetch('data/log.json?'+Date.now());if(!r.ok)throw 0;const L=await r.json();
+    const money=n=>(n>=0?'+$':'−$')+Math.abs(n).toFixed(2),cls=n=>n>=0?'pos':'neg';
+    const stat=(k,name)=>{const s=L.map(e=>e[k]).filter(Boolean),et=s.filter(x=>x.edge_trade),sum=a=>a.reduce((t,x)=>t+x.pnl,0),r=s.filter(x=>x.right).length;
+      return `<div class="tile"><small>${name} · ${s.length} windows</small><b>${s.length?Math.round(r/s.length*100):0}% right</b><small>Every window: <span class="${cls(sum(s))}">${money(sum(s))}</span></small><small>Edge trades (${et.length}): <span class="${cls(sum(et))}">${money(sum(et))}</span></small></div>`};
+    $('autoSum').innerHTML=stat('t5','Call at 5 min left')+stat('t1','Call at 1 min left')+`<div class="tile"><small>Latest window logged</small><b style="font-size:18px">${L[0]?etTime(Date.parse(L[0].open))+"–"+etTime(Date.parse(L[0].close)):"–"} ET</b><small>Updates every 15 min, sometimes a few minutes late</small></div>`;
+    const cell=x=>x?`<td class="${x.call==='Up'?'pos':'neg'}">${x.call} ${Math.round((x.call==='Up'?x.fair_up:1-x.fair_up)*100)}% @ ${Math.round((x.call==='Up'?x.up_cost:x.down_cost)*100)}¢${x.edge_trade?' ★':''}</td><td class="${cls(x.pnl)}">${money(x.pnl)}</td>`:'<td>–</td><td>–</td>';
+    $('autoLog').innerHTML=L.slice(0,60).map(e=>`<tr><td>${etTime(Date.parse(e.open))}</td><td>${fmt(e.target)}</td><td class="${e.result==='Up'?'pos':'neg'}">${e.result}</td>${cell(e.t5)}${cell(e.t1)}</tr>`).join('');
+  }catch(e){$('autoSum').innerHTML='<div class="tile">Auto log not available yet.</div>'}
+}
+loadAuto();setInterval(loadAuto,5*60e3);
 }
 </script>
 </body>
