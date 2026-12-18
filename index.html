@@ -56,7 +56,7 @@ th{color:var(--dim);font-weight:500}
 </div>
 
 <div class="grid">
-  <div class="tile"><small>Live price (Coinbase)</small><b id="px">–</b></div>
+  <div class="tile"><small id="pxl">Live price (blended)</small><b id="px">–</b><small id="feeds" style="margin-top:2px">connecting…</small></div>
   <div class="tile"><small>Target</small><b id="tg">–</b></div>
   <div class="tile"><small>Distance</small><b id="dist">–</b></div>
   <div class="tile"><small>Typical move to close</small><b id="mv">–</b></div>
@@ -69,9 +69,11 @@ th{color:var(--dim);font-weight:500}
 <h2>Check the payout</h2>
 <form id="f" onsubmit="return false">
   <div><label for="tgIn">Target from app (optional)</label><input id="tgIn" inputmode="decimal" placeholder="auto estimate"></div>
+  <div><label for="appPx">Match app price: type Kalshi's "Now"</label><input id="appPx" inputmode="decimal" placeholder="e.g. 44324.27"></div>
   <div><label for="upX">Up payout (e.g. 1.79)</label><input id="upX" inputmode="decimal"></div>
   <div><label for="dnX">Down payout (e.g. 2.05)</label><input id="dnX" inputmode="decimal"></div>
 </form>
+<div class="edge dim" id="offTxt"></div>
 <div class="edge" id="edge"><span class="dim">Type the app's payouts to see if either side is worth buying.</span></div>
 
 <h2>Log</h2>
@@ -79,7 +81,7 @@ th{color:var(--dim);font-weight:500}
 <div style="overflow-x:auto"><table><thead><tr><th>Window (ET)</th><th>Target</th><th>Call</th><th>Odds</th><th>Close</th><th>Result</th><th>Paper $10</th></tr></thead><tbody id="log"></tbody></table></div>
 <p><button id="clr" type="button">Clear log</button></p>
 
-<p class="note">Fair odds come from how far price is from the target, the time left and the last hour of 1-minute volatility. Kalshi settles on the CF Benchmarks BRTI index (a 60-second average before open and before close), not Coinbase, so the two can differ by tens of dollars. Type the app's exact target for the best read. This is a probability tool, not a guarantee, and not financial advice.</p>
+<p class="note">Fair odds come from how far price is from the target, the time left and the last hour of 1-minute volatility. The live price is the middle of Coinbase, Kraken, Bitstamp and Gemini, four of the exchanges behind the CF Benchmarks BRTI index that Kalshi settles on, so it usually sits within a few dollars of the app. Type the app's "Now" price once to remove any leftover gap, and type the app's exact target for the best read. This is a probability tool, not a guarantee, and not financial advice.</p>
 </main>
 <script>
 {
@@ -89,7 +91,7 @@ const fmt=n=>n==null||isNaN(n)?'–':'$'+n.toLocaleString('en-US',{minimumFracti
 const sgn=n=>(n>=0?'+':'−')+'$'+Math.abs(n).toFixed(0);
 const etTime=ms=>new Date(ms).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'});
 const W=15*60e3,STAKE=10;
-let price=null,candles=[],ticks=[],sigma=null,mom='',lastP=null;
+let price=null,raw=null,offset=0,candles=[],ticks=[],sigma=null,mom='',lastP=null;
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let log=load('btc15log',[]),targets=load('btc15tg',{}),pay=load('btc15pay',{});
@@ -102,9 +104,37 @@ const rsi=(c,n=14)=>{let g=0,l=0;for(let i=1;i<=n;i++){const d=c[i]-c[i-1];d>0?g
 
 async function get(path){const r=await fetch(API+path,{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()}
 
+const feeds={
+  Coinbase:{url:'wss://ws-feed.exchange.coinbase.com',sub:{type:'subscribe',product_ids:['BTC-USD'],channels:['ticker']},parse:m=>m.type==='ticker'?+m.price:null},
+  Kraken:{url:'wss://ws.kraken.com/v2',sub:{method:'subscribe',params:{channel:'ticker',symbol:['BTC/USD']}},parse:m=>m.channel==='ticker'&&m.data?.[0]?+m.data[0].last:null},
+  Bitstamp:{url:'wss://ws.bitstamp.net',sub:{event:'bts:subscribe',data:{channel:'live_trades_btcusd'}},parse:m=>m.event==='trade'?+m.data.price:null},
+  Gemini:{url:'wss://api.gemini.com/v1/marketdata/BTCUSD?trades=true&bids=false&offers=false&heartbeat=true',sub:null,parse:m=>{const e=(m.events||[]).filter(x=>x.type==='trade').at(-1);return e?+e.price:null}}
+};
+let lastDraw=0;
+function connect(name,tries=0){
+  const f=feeds[name];let ws;
+  try{ws=new WebSocket(f.url)}catch(e){return setTimeout(()=>connect(name,tries+1),Math.min(30e3,2e3*2**tries))}
+  ws.onopen=()=>{tries=0;if(f.sub)ws.send(JSON.stringify(f.sub))};
+  ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(e){return}const v=f.parse(m);if(v>0){f.p=v;f.t=Date.now();blend()}};
+  ws.onclose=()=>setTimeout(()=>connect(name,tries+1),Math.min(30e3,2e3*2**tries));
+  ws.onerror=()=>{try{ws.close()}catch(e){}};
+}
+function blend(){
+  const now=Date.now(),live=Object.entries(feeds).filter(([,f])=>f.p&&now-f.t<15e3);
+  if(!live.length)return;
+  const v=live.map(([,f])=>f.p).sort((a,b)=>a-b),n=v.length;
+  raw=n%2?v[(n-1)/2]:(v[n/2-1]+v[n/2])/2;price=raw+offset;
+  $('feeds').textContent=live.map(([k])=>k).join(', ')+' · live';
+  $('err').textContent='';
+  if(now-lastDraw>250){lastDraw=now;render()}
+}
 async function pullTicker(){
-  try{const t=await get('ticker');price=+t.price;ticks.push([Date.now(),price]);ticks=ticks.filter(x=>Date.now()-x[0]<20*60e3);$('err').textContent=''}
-  catch(e){$('err').textContent='Price feed not reachable right now, retrying…'}
+  const now=Date.now();
+  if(!Object.values(feeds).some(f=>f.p&&now-f.t<15e3)){
+    try{const t=await get('ticker');feeds.Coinbase.p=+t.price;feeds.Coinbase.t=Date.now();blend();$('feeds').textContent='Coinbase · backup feed'}
+    catch(e){$('err').textContent='Price feeds not reachable right now, retrying…'}
+  }
+  if(price!=null){ticks.push([Date.now(),price]);ticks=ticks.filter(x=>Date.now()-x[0]<20*60e3)}
 }
 async function pullCandles(){
   try{
@@ -122,7 +152,7 @@ function target(ws){
   const pre=ticks.filter(x=>x[0]>=ws-60e3&&x[0]<ws);
   if(pre.length>=5)return{v:pre.reduce((a,x)=>a+x[1],0)/pre.length,src:'estimated'};
   const k=candles.find(x=>x[0]*1000===ws-60e3);
-  if(k)return{v:(k[1]+k[2]+k[3]+k[4])/4,src:'estimated'};
+  if(k)return{v:(k[1]+k[2]+k[3]+k[4])/4+offset,src:'estimated'};
   return{v:null,src:''};
 }
 
@@ -192,7 +222,7 @@ function render(){
 function draw(ws,tg){
   const cv=$('chart'),w=cv.clientWidth,h=cv.clientHeight,dpr=devicePixelRatio||1;
   cv.width=w*dpr;cv.height=h*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
-  let cs=candles.slice(-45).map(x=>({t:x[0]*1000,l:x[1],h:x[2],o:x[3],c:x[4]}));
+  let cs=candles.slice(-45).map(x=>({t:x[0]*1000,l:x[1]+offset,h:x[2]+offset,o:x[3]+offset,c:x[4]+offset}));
   if(price!=null){const m=Math.floor(Date.now()/60e3)*60e3;let last=cs.at(-1);
     if(last&&last.t===m){last.c=price;last.h=Math.max(last.h,price);last.l=Math.min(last.l,price)}
     else if(last){cs.push({t:m,o:last.c,c:price,h:Math.max(last.c,price),l:Math.min(last.c,price)})}}
@@ -210,6 +240,10 @@ function draw(ws,tg){
   if(tg){g.strokeStyle='#ff7a1a';g.lineWidth=2;g.beginPath();g.moveTo(0,y(tg));g.lineTo(w-R,y(tg));g.stroke();g.lineWidth=1;g.fillStyle='#ff7a1a';g.fillText('target',4,y(tg)-5)}
 }
 
+offset=load('btc15off',0)||0;
+const showOff=()=>{$('offTxt').textContent=offset?`Matched to the app: adjusting the feed by ${offset>=0?'+':'−'}$${Math.abs(offset).toFixed(2)}. Clear the box to undo.`:'Tip: type the app\'s "Now" price once to line this page up with Kalshi exactly.'};
+showOff();
+$('appPx').addEventListener('change',()=>{const v=parseFloat($('appPx').value.replace(/[$,\s]/g,''));if(v>0&&raw)offset=v-raw;else if(!$('appPx').value)offset=0;save('btc15off',offset);if(raw)price=raw+offset;showOff();render()});
 const tgIn=$('tgIn');
 const syncTg=()=>{tgIn.value=targets[winStart(Date.now())]??''};
 tgIn.addEventListener('input',()=>{targets[winStart(Date.now())]=tgIn.value;const keys=Object.keys(targets).sort().slice(-20);targets=Object.fromEntries(keys.map(k=>[k,targets[k]]));save('btc15tg',targets);render()});
@@ -217,7 +251,7 @@ tgIn.addEventListener('input',()=>{targets[winStart(Date.now())]=tgIn.value;cons
 $('clr').addEventListener('click',()=>{log=[];save('btc15log',log);render()});
 let lastWs=winStart(Date.now());syncTg();
 setInterval(()=>{const ws=winStart(Date.now());if(ws!==lastWs){lastWs=ws;syncTg();['upX','dnX'].forEach(id=>{$(id).value='';pay[id]='';});save('btc15pay',pay)}render()},1000);
-setInterval(pullTicker,2000);setInterval(pullCandles,20000);
+Object.keys(feeds).forEach(k=>connect(k));setInterval(pullTicker,1000);setInterval(pullCandles,20000);
 new ResizeObserver(()=>render()).observe($('chart'));
 pullTicker().then(pullCandles).then(render);
 }
