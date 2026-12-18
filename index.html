@@ -77,6 +77,15 @@ th{color:var(--dim);font-weight:500}
 <div class="edge dim" id="offTxt"></div>
 <div class="edge" id="edge"><span class="dim">Type the app's payouts to see if either side is worth buying.</span></div>
 
+<h2>$2 paper trader at 10 min left</h2>
+<p class="dim" style="margin:0 0 10px;font-size:14px" id="ptIntro">Every Kalshi window, two models each make a pretend $2 trade at 10:00 left, buying whole $1 contracts at Kalshi's real ask price with Kalshi's fee. The baseline never changes. The learner starts as a copy of it and adjusts itself after every result, using only windows that already closed. It only places its own trades once it has beaten the baseline over 200+ windows; until then it copies the baseline.</p>
+<div class="tile" id="ptStatus" style="margin-bottom:10px">Loading…</div>
+<div class="grid" id="ptSum"></div>
+<canvas id="ptChart" style="height:200px"></canvas>
+<p class="dim" style="font-size:13px;margin:6px 0 0">Running paper profit: <span style="color:var(--sky)">baseline</span> and <span style="color:var(--acc)">learner</span>.</p>
+<details style="margin-top:12px"><summary class="dim">What the learner has learned</summary><div style="overflow-x:auto"><table><thead><tr><th>Signal</th><th>Start</th><th>Now</th></tr></thead><tbody id="ptW"></tbody></table></div><p class="dim" style="font-size:13px">A weight near 0 means the learner found that signal useless. "Kalshi price" rising means it is trusting the market's own odds more.</p></details>
+<div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>Window (ET)</th><th>Result</th><th>Baseline trade</th><th>P&amp;L</th><th>Learner trade</th><th>P&amp;L</th></tr></thead><tbody id="ptLog"></tbody></table></div>
+
 <h2>Auto log: every Kalshi window</h2>
 <p class="dim" style="margin:0 0 10px;font-size:14px">Filled in automatically every 15 minutes from Kalshi's results, whether or not this page is open. Each window gets three paper trades of $10 on the model's side, at Kalshi's real prices 10, 5 and 1 minute before close, fees included. "Edge trades" are only the ones where the price was 5+ points cheaper than fair odds.</p>
 <div class="grid" id="autoSum"><div class="tile">Loading log…</div></div>
@@ -277,6 +286,26 @@ async function loadAuto(){
   }catch(e){$('autoSum').innerHTML='<div class="tile">Auto log not available yet.</div>'}
 }
 loadAuto();setInterval(loadAuto,5*60e3);
+async function loadPaper(){
+  try{
+    const r=await fetch('data/paper.json?'+Date.now());if(!r.ok)throw 0;const P=await r.json();
+    const money=n=>(n>=0?'+$':'−$')+Math.abs(n).toFixed(2),cls=n=>n>=0?'pos':'neg',pct=(a,b)=>b?Math.round(a/b*100)+'%':'–';
+    const tile=(name,m)=>`<div class="tile"><small>${name}</small><b class="${cls(m.all.pnl)}">${money(m.all.pnl)}</b><small>Every window: ${m.all.trades} trades, ${pct(m.all.won,m.all.trades)} won, $${m.all.staked.toFixed(0)} staked</small><small>Edge-only (${m.edge.trades}): <span class="${cls(m.edge.pnl)}">${money(m.edge.pnl)}</span>, ${pct(m.edge.won,m.edge.trades)} won</small></div>`;
+    $('ptSum').innerHTML=tile('Baseline',P.baseline)+tile('Learner',P.learner);
+    const ll=P.logloss,better=ll.learner_recent<ll.baseline_recent;
+    $('ptStatus').innerHTML=`<b>${P.proven_now?'Learner is trading on its own: it has beaten the baseline.':'Learner is still copying the baseline: it hasn\'t proven itself yet.'}</b><br><span class="dim">${P.windows} windows so far. Prediction error over the last 500 (lower is better): baseline ${ll.baseline_recent.toFixed(3)}, learner ${ll.learner_recent.toFixed(3)}${better?' (learner ahead)':''}. Last run ${etTime(Date.parse(P.updated))} ET.</span>`;
+    $('ptW').innerHTML=P.weights.map(w=>`<tr><td>${w.name}</td><td>${w.start}</td><td>${w.w}</td></tr>`).join('');
+    const cell=t=>t?`<td class="${t.side==='Up'?'pos':'neg'}">${t.side} ${Math.round(t.p*100)}% · ${t.n}@${Math.round(t.cost*100)}¢</td><td class="${cls(t.pnl)}">${money(t.pnl)}</td>`:'<td>–</td><td>–</td>';
+    $('ptLog').innerHTML=P.recent.slice(0,40).map(h=>`<tr><td>${etTime(Date.parse(h.open))}</td><td class="${h.result==='Up'?'pos':'neg'}">${h.result}</td>${cell(h.tb)}${cell(h.tl)}</tr>`).join('');
+    const cv=$('ptChart'),w=cv.clientWidth,hh=cv.clientHeight,dpr=devicePixelRatio||1;cv.width=w*dpr;cv.height=hh*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
+    const E=P.equity;if(E.length>1){const all=E.flatMap(e=>[e[1],e[2]]).concat(0);let lo=Math.min(...all),hi=Math.max(...all);const pd=(hi-lo)*.1||1;lo-=pd;hi+=pd;
+      const y=v=>8+(hi-v)/(hi-lo)*(hh-16),x=i=>i/(E.length-1)*(w-50);
+      g.strokeStyle='#1f3452';g.beginPath();g.moveTo(0,y(0));g.lineTo(w-50,y(0));g.stroke();g.fillStyle='#8ea4bf';g.font='12px Inter';g.fillText('$0',w-44,y(0)+4);
+      g.fillText(money(hi-pd),w-48,y(hi-pd)+10);g.fillText(money(lo+pd),w-48,y(lo+pd));
+      [[1,'#4fb3e8'],[2,'#ff7a1a']].forEach(([k,c])=>{g.strokeStyle=c;g.lineWidth=2;g.beginPath();E.forEach((e,i)=>i?g.lineTo(x(i),y(e[k])):g.moveTo(x(i),y(e[k])));g.stroke()});}
+  }catch(e){$('ptStatus').textContent='Paper trader results not available yet.'}
+}
+loadPaper();setInterval(loadPaper,5*60e3);
 }
 </script>
 </body>
