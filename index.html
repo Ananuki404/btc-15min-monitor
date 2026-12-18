@@ -11,93 +11,110 @@
 :root{color-scheme:dark;--bg:#0b1726;--panel:#122238;--line:#1f3452;--ink:#eef4fb;--dim:#8ea4bf;--sky:#4fb3e8;--up:#2fd18a;--down:#ff5a5f;--acc:#ff7a1a}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-main{max-width:1100px;margin:0 auto;padding:16px}
-h1,h2,.big{font-family:Outfit,Inter,sans-serif;line-height:1.05;margin:0}
-h1{font-size:22px;color:var(--dim);font-weight:600}
-h2{font-size:18px;margin:24px 0 10px}
-.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
-.cd{font:700 40px Outfit,sans-serif;color:var(--acc)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
-.tile{background:var(--panel);border-radius:14px;padding:12px 14px}
-.tile small{color:var(--dim);font-size:13px;display:block}
-.tile b{font:700 26px Outfit,sans-serif;display:block}
-.call{margin-top:14px;border-radius:18px;padding:18px;background:var(--panel);display:grid;grid-template-columns:auto 1fr;gap:6px 18px;align-items:center}
-.call .side{font:700 52px Outfit,sans-serif;grid-row:span 2}
-.call .why{color:var(--dim);font-size:15px}
-.call.up .side{color:var(--up)}.call.down .side{color:var(--down)}
-.call.final{outline:3px solid var(--acc)}
-.bar{height:14px;border-radius:7px;background:var(--down);overflow:hidden}
+main{max-width:640px;margin:0 auto;padding:14px}
+h2{font:600 18px Outfit,Inter,sans-serif;margin:0 0 10px}
+.card{background:var(--panel);border-radius:20px;padding:18px;margin-bottom:14px}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;color:var(--dim);font-weight:500}
+.cd{font:700 34px Outfit,sans-serif;color:var(--acc)}
+.lean{font:700 50px/1.1 Outfit,sans-serif;margin:8px 0}
+.lean .dim{font-size:22px;font-weight:600}
+.pc{font-size:34px;color:var(--dim)}
+.up .side{color:var(--up)}.down .side{color:var(--down)}
+.final{outline:3px solid var(--acc)}
+.bar{height:12px;border-radius:6px;background:var(--down);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--up);transition:width .4s}
-canvas{width:100%;height:260px;display:block;background:var(--panel);border-radius:14px;margin-top:14px}
-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-label{font-size:13px;color:var(--dim)}
+.why{color:var(--dim);font-size:15px;margin-top:8px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.stats small,label{display:block;color:var(--dim);font-size:13px}
+.stats b{font:700 19px Outfit,sans-serif}
+.verdict{border-radius:14px;padding:14px;text-align:center;font:700 22px Outfit,sans-serif;background:#0e1c2f;color:var(--dim)}
+.verdict.buyup{background:var(--up);color:#06121f}.verdict.buydown{background:var(--down);color:#fff}.verdict.skip{background:#26364d;color:var(--ink)}
+.pays{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
 input{width:100%;font:16px Inter,sans-serif;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0e1c2f;color:var(--ink);min-height:44px}
 input:focus{outline:2px solid var(--sky)}
-button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:0;background:var(--sky);color:#06121f;cursor:pointer}
-.edge{margin-top:10px;font-size:15px}
-.edge b{font-size:17px}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:0;background:var(--sky);color:#06121f}
+.small{font-size:14px;color:var(--dim);margin-top:10px}
+.res{font-size:17px}.res b{font:700 30px Outfit,sans-serif;display:block}
+details{background:var(--panel);border-radius:16px;padding:4px 16px;margin-bottom:10px}
+details details{background:#0e1c2f;margin-top:10px}
+summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+details[open]{padding-bottom:14px}
+canvas{width:100%;height:240px;display:block;background:#0e1c2f;border-radius:12px;margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
+.tile{background:#0e1c2f;border-radius:12px;padding:10px 12px}
+.tile small{color:var(--dim);font-size:13px;display:block}.tile b{font:700 22px Outfit,sans-serif;display:block}
 .pos{color:var(--up)}.neg{color:var(--down)}.dim{color:var(--dim)}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 5px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
 th{color:var(--dim);font-weight:500}
-.note{font-size:13px;color:var(--dim);margin-top:18px}
 .err{color:var(--acc);font-size:14px}
-@media(max-width:600px){.call .side{font-size:40px}.cd{font-size:32px}table{font-size:13px}}
 </style>
 </head>
 <body>
 <main>
-<div class="top"><h1 id="win">BTC 15 min</h1><div class="cd" id="cd">--:--</div></div>
-
-<div class="call" id="call">
-  <div class="side" id="side">…</div>
-  <div><div class="bar"><i id="pbar" style="width:50%"></i></div></div>
+<section class="card" id="call">
+  <div class="top"><span id="win">BTC 15 min</span><span class="cd" id="cd">--:--</span></div>
+  <div class="lean"><span class="dim">Leaning</span> <span class="side" id="side">…</span> <span class="pc" id="pc"></span></div>
+  <div class="bar"><i id="pbar" style="width:50%"></i></div>
   <div class="why" id="why">Loading live price…</div>
-</div>
+  <div class="stats">
+    <div><small>Target</small><b id="tg">–</b></div>
+    <div><small>Price now</small><b id="px">–</b></div>
+    <div><small>Difference</small><b id="dist">–</b></div>
+  </div>
+  <div class="verdict" id="verdict">Type what Kalshi pays below to get BUY or SKIP</div>
+  <div class="pays">
+    <div><label for="upX">Up pays (e.g. 1.79x)</label><input id="upX" inputmode="decimal" placeholder="1.79"></div>
+    <div><label for="dnX">Down pays (e.g. 2.05x)</label><input id="dnX" inputmode="decimal" placeholder="2.05"></div>
+  </div>
+  <div class="small" id="edge"></div>
+  <div class="small" id="lock10">10-min call locks in at 10:00 left.</div>
+  <div class="err" id="err"></div>
+</section>
 
-<div class="tile" id="lock10" style="margin-top:12px;font-size:17px">10-min call: locks in at 10:00 left.</div>
-<div class="grid">
-  <div class="tile"><small id="pxl">Live price (blended)</small><b id="px">–</b><small id="feeds" style="margin-top:2px">connecting…</small></div>
-  <div class="tile"><small>Target</small><b id="tg">–</b></div>
-  <div class="tile"><small>Distance</small><b id="dist">–</b></div>
-  <div class="tile"><small>Typical move to close</small><b id="mv">–</b></div>
-  <div class="tile"><small>Momentum (1m / 5m)</small><b id="mom" style="font-size:18px">–</b></div>
-</div>
+<section class="card">
+  <h2>How the test trades are doing</h2>
+  <div id="res" class="res">Loading…</div>
+  <canvas id="ptChart" style="height:160px"></canvas>
+  <div class="small"><span style="color:var(--sky)">Blue line</span>: test profit over time. <span style="color:var(--acc)">Orange</span>: the self-learning version.</div>
+</section>
 
-<canvas id="chart"></canvas>
-<div class="err" id="err"></div>
-
-<h2>Check the payout</h2>
-<form id="f" onsubmit="return false">
-  <div><label for="tgIn">Target from app (optional)</label><input id="tgIn" inputmode="decimal" placeholder="auto estimate"></div>
-  <div><label for="appPx">Match app price: type Kalshi's "Now"</label><input id="appPx" inputmode="decimal" placeholder="e.g. 44324.27"></div>
-  <div><label for="upX">Up payout (e.g. 1.79)</label><input id="upX" inputmode="decimal"></div>
-  <div><label for="dnX">Down payout (e.g. 2.05)</label><input id="dnX" inputmode="decimal"></div>
-</form>
-<div class="edge dim" id="offTxt"></div>
-<div class="edge" id="edge"><span class="dim">Type the app's payouts to see if either side is worth buying.</span></div>
-
-<h2>$2 paper trader at 10 min left</h2>
-<p class="dim" style="margin:0 0 10px;font-size:14px" id="ptIntro">Every Kalshi window, two models each make a pretend $2 trade at 10:00 left, buying whole $1 contracts at Kalshi's real ask price with Kalshi's fee. The baseline never changes. The learner starts as a copy of it and adjusts itself after every result, using only windows that already closed. It only places its own trades once it has beaten the baseline over 200+ windows; until then it copies the baseline.</p>
-<div class="tile" id="ptStatus" style="margin-bottom:10px">Loading…</div>
-<div class="grid" id="ptSum"></div>
-<canvas id="ptChart" style="height:200px"></canvas>
-<p class="dim" style="font-size:13px;margin:6px 0 0">Running paper profit: <span style="color:var(--sky)">baseline</span> and <span style="color:var(--acc)">learner</span>.</p>
-<details style="margin-top:12px"><summary class="dim">What the learner has learned</summary><div style="overflow-x:auto"><table><thead><tr><th>Signal</th><th>Start</th><th>Now</th></tr></thead><tbody id="ptW"></tbody></table></div><p class="dim" style="font-size:13px">A weight near 0 means the learner found that signal useless. "Kalshi price" rising means it is trusting the market's own odds more.</p></details>
-<div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>Window (ET)</th><th>Result</th><th>Baseline trade</th><th>P&amp;L</th><th>Learner trade</th><th>P&amp;L</th></tr></thead><tbody id="ptLog"></tbody></table></div>
-
-<h2>Auto log: every Kalshi window</h2>
-<p class="dim" style="margin:0 0 10px;font-size:14px">Filled in automatically every 15 minutes from Kalshi's results, whether or not this page is open. Each window gets three paper trades of $10 on the model's side, at Kalshi's real prices 10, 5 and 1 minute before close, fees included. "Edge trades" are only the ones where the price was 5+ points cheaper than fair odds.</p>
-<div class="grid" id="autoSum"><div class="tile">Loading log…</div></div>
-<div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>Window (ET)</th><th>Target</th><th>Result</th><th>10-min call</th><th>P&amp;L</th><th>5-min call</th><th>P&amp;L</th><th>1-min call</th><th>P&amp;L</th></tr></thead><tbody id="autoLog"></tbody></table></div>
-
-<details style="margin-top:24px"><summary class="dim">This phone's log (uses the payouts you type)</summary>
-<div class="tile" style="margin:10px 0" id="score">No windows logged yet. The final call is saved 1 minute before each close.</div>
-<div style="overflow-x:auto"><table><thead><tr><th>Window (ET)</th><th>Target</th><th>Call</th><th>Odds</th><th>Close</th><th>Result</th><th>Paper $10</th></tr></thead><tbody id="log"></tbody></table></div>
-<p><button id="clr" type="button">Clear log</button></p>
+<details><summary>Price chart</summary>
+  <canvas id="chart"></canvas>
+  <div class="small">Live price: <span id="feeds">connecting…</span>. Typical move before close: <span id="mv">–</span>. Trend: <span id="mom">–</span>.</div>
 </details>
 
-<p class="note">Fair odds come from how far price is from the target, the time left and the last hour of 1-minute volatility. The live price is the middle of Coinbase, Kraken, Bitstamp and Gemini, four of the exchanges behind the CF Benchmarks BRTI index that Kalshi settles on, so it usually sits within a few dollars of the app. Type the app's "Now" price once to remove any leftover gap, and type the app's exact target for the best read. This is a probability tool, not a guarantee, and not financial advice.</p>
+<details><summary>Line up exactly with the Kalshi app</summary>
+  <div class="pays">
+    <div><label for="tgIn">Target from the app</label><input id="tgIn" inputmode="decimal" placeholder="auto"></div>
+    <div><label for="appPx">"Now" price from the app</label><input id="appPx" inputmode="decimal" placeholder="optional"></div>
+  </div>
+  <div class="small" id="offTxt"></div>
+</details>
+
+<details><summary>Test trade details</summary>
+  <p class="small" id="ptIntro">Every window, at 10:00 left, the system makes a pretend $2 trade on the side it thinks will win, at Kalshi's real price and fee. A second, self-learning version adjusts itself after every result, but it only trades its own way once it has proven better than the original over 200+ windows.</p>
+  <div class="small" id="ptStatus"></div>
+  <div class="grid" id="ptSum"></div>
+  <div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>Time (ET)</th><th>Result</th><th>Trade</th><th>Profit</th><th>Learner</th><th>Profit</th></tr></thead><tbody id="ptLog"></tbody></table></div>
+  <details><summary>What the learner has learned</summary><table><thead><tr><th>Signal</th><th>Start</th><th>Now</th></tr></thead><tbody id="ptW"></tbody></table></details>
+</details>
+
+<details><summary>Every window, called at 10, 5 and 1 min left</summary>
+  <p class="small">$10 pretend trades at Kalshi's real prices, updated every 15 minutes.</p>
+  <div class="grid" id="autoSum"></div>
+  <div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>Time (ET)</th><th>Target</th><th>Result</th><th>10 min</th><th>$</th><th>5 min</th><th>$</th><th>1 min</th><th>$</th></tr></thead><tbody id="autoLog"></tbody></table></div>
+</details>
+
+<details><summary>This phone's log</summary>
+  <div class="small" id="score"></div>
+  <div style="overflow-x:auto"><table><thead><tr><th>Time (ET)</th><th>Target</th><th>Call</th><th>Odds</th><th>Close</th><th>Result</th><th>$10</th></tr></thead><tbody id="log"></tbody></table></div>
+  <p><button id="clr" type="button">Clear log</button></p>
+</details>
+
+<details><summary>How it works</summary>
+  <p class="small">The lean comes from how far the price is from the target, how much time is left, and how much BTC has been moving. Tests on weeks of data found chart signals like EMA, RSI and MACD don't predict 15-minute windows, so they're left out. BUY means Kalshi is paying more than the odds say it should; SKIP means it isn't. The price is the middle of Coinbase, Kraken, Bitstamp and Gemini, which usually sits within a few dollars of Kalshi's. This is a practice tool, not financial advice.</p>
+</details>
 </main>
 <script>
 {
@@ -169,6 +186,8 @@ function target(ws){
   if(pre.length>=5)return{v:pre.reduce((a,x)=>a+x[1],0)/pre.length,src:'estimated'};
   const k=candles.find(x=>x[0]*1000===ws-60e3);
   if(k)return{v:(k[1]+k[2]+k[3]+k[4])/4+offset,src:'estimated'};
+  const prev=candles.filter(x=>x[0]*1000<ws).at(-1);
+  if(prev&&ws-prev[0]*1000<=5*60e3)return{v:prev[4]+offset,src:'rough estimate'};
   return{v:null,src:''};
 }
 
@@ -198,7 +217,7 @@ function render(){
   const now=Date.now(),ws=winStart(now),left=ws+W-now;
   const mm=Math.floor(left/60e3),ss=Math.floor(left/1e3)%60;
   $('cd').textContent=`${mm}:${String(ss).padStart(2,'0')}`;
-  $('win').textContent=`BTC 15 min · ${etTime(ws)}–${etTime(ws+W)} ET`;
+  $('win').textContent=`${etTime(ws).replace(/ [AP]M/,'')}–${etTime(ws+W)} ET`;
   const t=target(ws),f=fair(price,t.v,left);
   $('px').textContent=fmt(price);
   $('tg').textContent=t.v?fmt(t.v):'–';$('tg').title=t.src;
@@ -209,26 +228,29 @@ function render(){
   let L10=load('btc15lock',{});
   if(f!=null&&left<=600e3&&left>540e3&&!L10[ws]){L10[ws]={side:f>=.5?'Up':'Down',p:Math.round(Math.max(f,1-f)*100),d:Math.round(d)};const k=Object.keys(L10).sort().slice(-50);L10=Object.fromEntries(k.map(x=>[x,L10[x]]));save('btc15lock',L10)}
   const lk=L10[ws],tl=left-600e3;
-  $('lock10').innerHTML=lk?`<b class="${lk.side==='Up'?'pos':'neg'}" style="font:700 26px Outfit,sans-serif">10-min call: ${lk.side} ${lk.p}%</b><br><span class="dim">Locked at 10:00 left, ${lk.d>=0?'+':'−'}$${Math.abs(lk.d)} from target. The big call above keeps updating live.</span>`:tl>0?`<span class="dim">10-min call locks in at 10:00 left (in ${Math.floor(tl/60e3)}:${String(Math.floor(tl/1e3)%60).padStart(2,'0')}). The live lean is shown above.</span>`:'<span class="dim">This page wasn\'t open at 10:00 left this window. The auto log still records it.</span>';
+  $('lock10').innerHTML=lk?`<b class="${lk.side==='Up'?'pos':'neg'}" style="font-size:16px">Locked at 10 min left: ${lk.side} ${lk.p}%</b>`:tl>0?`<span class="dim">Call locks in at 10 min left (in ${Math.floor(tl/60e3)}:${String(Math.floor(tl/1e3)%60).padStart(2,'0')}).</span>`:'<span class="dim">Page wasn\'t open at 10 min left this window.</span>';
   const box=$('call');
-  if(f==null){$('side').textContent='…';$('why').textContent=t.v?'Waiting for volatility data…':'Waiting for a target. Type it from the app below, or leave it to estimate at the next window open.'}
+  if(f==null){$('side').textContent='…';$('pc').textContent='';$('why').textContent=t.v?'Waiting for volatility data…':'Waiting for a target. Type it under "Line up exactly with the Kalshi app", or it fills in at the next window.'}
   else{
     const up=f>=.5,pc=Math.round((up?f:1-f)*100),fin=left<=60e3;
-    box.className='call '+(up?'up':'down')+(fin?' final':'');
+    box.className='card '+(up?'up':'down')+(fin?' final':'');$('pc').textContent=pc+'%';
     $('side').textContent=up?'Up':'Down';
     $('pbar').style.width=(f*100).toFixed(1)+'%';
-    $('why').textContent=`${fin?'Final call · ':'Leaning '+(up?'Up':'Down')+' · '}${pc}% fair chance. Price is ${sgn(d)} vs target (${t.src}), with ${mm}m ${ss}s left and a typical move of ±$${(sigma*Math.sqrt(Math.max(left/60e3,.05))).toFixed(0)}.`;
+    $('why').textContent=`${fin?'Final call. ':''}${pc}% chance it finishes ${up?'above':'below'} the target. Price is ${Math.abs(d).toFixed(0)} dollars ${d>=0?'above':'below'} it, and BTC usually moves about $${(sigma*Math.sqrt(Math.max(left/60e3,.05))).toFixed(0)} in the time left.`;
     if(fin&&!log.find(e=>e.ws===ws)){const ux0=parseFloat($('upX').value),dx0=parseFloat($('dnX').value),x=up?ux0:dx0,ed=x>1?(up?f:1-f)-1/x:null;log.unshift({ws,tg:t.v,call:up?'Up':'Down',p:pc,x:x>1?x:null,edge:ed,close:null,res:null});log=log.slice(0,200);save('btc15log',log)}
   }
   const ux=parseFloat($('upX').value),dx=parseFloat($('dnX').value);
   if(f!=null&&(ux>1||dx>1)){
     const parts=[];
-    if(ux>1){const be=1/ux,e=f-be;parts.push(`Up needs ${(be*100).toFixed(0)}%, fair ${(f*100).toFixed(0)}% → <b class="${e>0?'pos':'neg'}">${e>0?'+':''}${(e*100).toFixed(1)} pts</b>`)}
-    if(dx>1){const be=1/dx,e=(1-f)-be;parts.push(`Down needs ${(be*100).toFixed(0)}%, fair ${((1-f)*100).toFixed(0)}% → <b class="${e>0?'pos':'neg'}">${e>0?'+':''}${(e*100).toFixed(1)} pts</b>`)}
+    if(ux>1){const be=1/ux,e=f-be;parts.push(`Up: needs ${(be*100).toFixed(0)}% to pay off, odds say <b class="${e>0?'pos':'neg'}">${(f*100).toFixed(0)}%</b>`)}
+    if(dx>1){const be=1/dx,e=(1-f)-be;parts.push(`Down: needs ${(be*100).toFixed(0)}% to pay off, odds say <b class="${e>0?'pos':'neg'}">${((1-f)*100).toFixed(0)}%</b>`)}
     const best=Math.max(ux>1?f-1/ux:-1,dx>1?(1-f)-1/dx:-1);
     parts.push(best>=.05?'<b class="pos">Edge: the positive side is underpriced.</b>':best>0?'Small edge, likely inside the noise.':'No edge at these payouts. Skip.');
-    $('edge').innerHTML=parts.join('<br>');
-  }
+    parts.pop();$('edge').innerHTML=parts.join('<br>');
+    const eu=ux>1?f-1/ux:-1,ed=dx>1?(1-f)-1/dx:-1,v=$('verdict');
+    if(Math.max(eu,ed)>=.05){const u=eu>=ed;v.className='verdict '+(u?'buyup':'buydown');v.textContent=`BUY ${u?'UP':'DOWN'}: Kalshi is paying more than the odds say`}
+    else{v.className='verdict skip';v.textContent='SKIP: no good deal at these payouts'}
+  }else{$('verdict').className='verdict';$('verdict').textContent='Type what Kalshi pays below to get BUY or SKIP';$('edge').innerHTML=''}
   settle(now);
   const done=log.filter(e=>e.res==='Up'||e.res==='Down'),win=done.filter(e=>e.res===e.call).length;
   const pl=e=>e.x&&(e.res==='Up'||e.res==='Down')?(e.res===e.call?STAKE*(e.x-1):-STAKE):null;
@@ -291,9 +313,11 @@ async function loadPaper(){
     const r=await fetch('data/paper.json?'+Date.now());if(!r.ok)throw 0;const P=await r.json();
     const money=n=>(n>=0?'+$':'−$')+Math.abs(n).toFixed(2),cls=n=>n>=0?'pos':'neg',pct=(a,b)=>b?Math.round(a/b*100)+'%':'–';
     const tile=(name,m)=>`<div class="tile"><small>${name}</small><b class="${cls(m.all.pnl)}">${money(m.all.pnl)}</b><small>Every window: ${m.all.trades} trades, ${pct(m.all.won,m.all.trades)} won, $${m.all.staked.toFixed(0)} staked</small><small>Edge-only (${m.edge.trades}): <span class="${cls(m.edge.pnl)}">${money(m.edge.pnl)}</span>, ${pct(m.edge.won,m.edge.trades)} won</small></div>`;
-    $('ptSum').innerHTML=tile('Baseline',P.baseline)+tile('Learner',P.learner);
+    $('ptSum').innerHTML=tile('Original',P.baseline)+tile('Self-learning',P.learner);
+    const B=P.baseline.all;
+    $('res').innerHTML=`<b class="${cls(B.pnl)}">${money(B.pnl)}</b>from ${B.trades.toLocaleString()} pretend $2 trades. Right ${pct(B.won,B.trades)} of the time.<div class="small">Self-learning version: ${P.proven_now?'beating the original, now trading its own way':'still learning, not better than the original yet'} (${money(P.learner.all.pnl)}).</div>`;
     const ll=P.logloss,better=ll.learner_recent<ll.baseline_recent;
-    $('ptStatus').innerHTML=`<b>${P.proven_now?'Learner is trading on its own: it has beaten the baseline.':'Learner is still copying the baseline: it hasn\'t proven itself yet.'}</b><br><span class="dim">${P.windows} windows so far. Prediction error over the last 500 (lower is better): baseline ${ll.baseline_recent.toFixed(3)}, learner ${ll.learner_recent.toFixed(3)}${better?' (learner ahead)':''}. Last run ${etTime(Date.parse(P.updated))} ET.</span>`;
+    $('ptStatus').innerHTML=`${P.windows} windows so far. Prediction error, last 500 (lower is better): original ${ll.baseline_recent.toFixed(3)}, self-learning ${ll.learner_recent.toFixed(3)}. Updated ${etTime(Date.parse(P.updated))} ET.`;
     $('ptW').innerHTML=P.weights.map(w=>`<tr><td>${w.name}</td><td>${w.start}</td><td>${w.w}</td></tr>`).join('');
     const cell=t=>t?`<td class="${t.side==='Up'?'pos':'neg'}">${t.side} ${Math.round(t.p*100)}% · ${t.n}@${Math.round(t.cost*100)}¢</td><td class="${cls(t.pnl)}">${money(t.pnl)}</td>`:'<td>–</td><td>–</td>';
     $('ptLog').innerHTML=P.recent.slice(0,40).map(h=>`<tr><td>${etTime(Date.parse(h.open))}</td><td class="${h.result==='Up'?'pos':'neg'}">${h.result}</td>${cell(h.tb)}${cell(h.tl)}</tr>`).join('');
